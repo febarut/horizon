@@ -899,24 +899,25 @@ The frame, as `frame` in every stage. Positions and directions are in world axes
 | `logical_height` | `i32` | 904 | How tall the dimension is for portals and chorus fruit (vanilla's `logical_height`). |
 | `end_flash_direction` | `vec3<f32>` | 912 | Unit world-space direction toward the End flash, or zero while there is no flash. |
 | `end_flash` | `f32` | 924 | The End flash's strength, from 0 to 1. Zero while there is no flash. |
-| `health` | `f32` | 928 | The player's health over `max_health`, 0..1; -1 in creative and spectator. Only a pack whose files name one of the player state fields (`PLAYER_FIELDS`) has them. |
-| `max_health` | `f32` | 932 | The player's maximum health (vanilla's `minecraft:max_health` attribute); -1 in creative and spectator. |
-| `food` | `f32` | 936 | The player's food level over 20, 0..1; -1 in creative and spectator. |
-| `air` | `f32` | 940 | The player's air supply over 300 ticks, 0..1; -1 in creative and spectator. |
-| `armor` | `f32` | 944 | The player's armor over 50 points, 0..1; -1 in creative and spectator. |
-| `mood` | `f32` | 948 | The player's cave mood, 0..1 (`BiomeAmbientSoundsHandler`'s moodiness). |
-| `is_hurt` | `u32` | 952 | 1 while the player's hurt animation is playing, else 0. |
-| `is_burning` | `u32` | 956 | 1 while the player is on fire (and not a spectator), else 0. |
-| `is_sneaking` | `u32` | 960 | 1 while the player is crouching, else 0. |
-| `is_sprinting` | `u32` | 964 | 1 while the player is sprinting, else 0. |
-| `is_swimming` | `u32` | 968 | 1 while the player is in the swimming animation, else 0. |
-| `is_gliding` | `u32` | 972 | 1 while the player is gliding with elytra, else 0. |
-| `is_spectator` | `u32` | 976 | 1 while the player is in spectator mode, else 0. |
-| `is_invisible` | `u32` | 980 | 1 while the player is invisible (spectators count as invisible), else 0. |
-| `is_riding` | `u32` | 984 | 1 while the player is riding an entity, else 0. |
-| `is_on_ground` | `u32` | 988 | 1 while the player is on the ground, else 0. |
-| `right_handed` | `u32` | 992 | 1 when the Main Hand option is right, else 0. |
-| `first_person` | `u32` | 996 | 1 in the first-person camera view, else 0. |
+| `lightning` | `vec4<f32>` | 928 | The nearest active lightning bolt's foot relative to the camera, in world axes. `w` is 1 while a bolt is present. All four components are zero without a bolt. |
+| `health` | `f32` | 944 | The player's health over `max_health`, 0..1; -1 in creative and spectator. Only a pack whose files name one of the player state fields (`PLAYER_FIELDS`) has them. |
+| `max_health` | `f32` | 948 | The player's maximum health (vanilla's `minecraft:max_health` attribute); -1 in creative and spectator. |
+| `food` | `f32` | 952 | The player's food level over 20, 0..1; -1 in creative and spectator. |
+| `air` | `f32` | 956 | The player's air supply over 300 ticks, 0..1; -1 in creative and spectator. |
+| `armor` | `f32` | 960 | The player's armor over 50 points, 0..1; -1 in creative and spectator. |
+| `mood` | `f32` | 964 | The player's cave mood, 0..1 (`BiomeAmbientSoundsHandler`'s moodiness). |
+| `is_hurt` | `u32` | 968 | 1 while the player's hurt animation is playing, else 0. |
+| `is_burning` | `u32` | 972 | 1 while the player is on fire (and not a spectator), else 0. |
+| `is_sneaking` | `u32` | 976 | 1 while the player is crouching, else 0. |
+| `is_sprinting` | `u32` | 980 | 1 while the player is sprinting, else 0. |
+| `is_swimming` | `u32` | 984 | 1 while the player is in the swimming animation, else 0. |
+| `is_gliding` | `u32` | 988 | 1 while the player is gliding with elytra, else 0. |
+| `is_spectator` | `u32` | 992 | 1 while the player is in spectator mode, else 0. |
+| `is_invisible` | `u32` | 996 | 1 while the player is invisible (spectators count as invisible), else 0. |
+| `is_riding` | `u32` | 1000 | 1 while the player is riding an entity, else 0. |
+| `is_on_ground` | `u32` | 1004 | 1 while the player is on the ground, else 0. |
+| `right_handed` | `u32` | 1008 | 1 when the Main Hand option is right, else 0. |
+| `first_person` | `u32` | 1012 | 1 in the first-person camera view, else 0. |
 
 ## Anti-aliasing
 
