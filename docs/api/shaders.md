@@ -320,6 +320,9 @@ no shadow into a pack's shadow map yet, and the first-person hand has no stage.
 
 ## Changelog
 
+- 2026-12-14: API 0.2 (addition, experimental): `frame.boss_battle` (`u32`) reports which boss bar shows:
+  0 none, 1 the ender dragon, 2 the Wither, 3 a raid, 4 another, mapped from Horizon's boss bar classification
+  (`BossOverlay::boss_battle`). Only a pack whose files name `boss_battle` has the field (#21391).
 - 2026-12-11: API 0.2 (addition, experimental): `frame.end_flash` is the End sky flash's strength (0 to 1).
   `frame.end_flash_direction` is a unit world-space vector toward the flash, for lighting surfaces that face it.
   Both are zero while no flash is visible. A pack that names either field gets both. Horizon's existing sky and

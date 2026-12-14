@@ -307,6 +307,11 @@ uniform! {
         end_flash_direction: [f32; 3],
         /// The End flash's strength, from 0 to 1. Zero while there is no flash.
         end_flash: f32,
+        /// Which boss bar shows: 0 none, 1 the ender dragon, 2 the Wither, 3 a raid, 4 another.
+        /// Mapped from Horizon's boss bar classification (`BossOverlay::boss_battle`: dragon over
+        /// wither over raid over other). Only a pack whose files name `boss_battle` has this field.
+        boss_battle: u32,
+        @pad boss_battle_padding: [u32; 3],
     }
 }
 
@@ -338,10 +343,15 @@ impl Frame {
     /// End flash direction and strength share one 16-byte slot after the world fields.
     pub const END_FLASH_FIELDS: std::ops::Range<usize> = 74..76;
 
+    /// `boss_battle` sits in its own 16-byte slot after the End flash fields.
+    pub const BOSS_BATTLE_FIELDS: std::ops::Range<usize> = 76..77;
+
     /// The fields the prelude declares, by index, for a pack that asks for the scene
     /// (`[ray_tracing]`) or not, keeps resources (`[[resource]]`) or not, and whose files name
     /// `moon_phase` or not, `full_lightmap`/`darkness_factor` or not, the jitter's
-    /// (`JITTER_FIELDS`) or not, the world's (`WORLD_FIELDS`) or not, and the End flash's (`END_FLASH_FIELDS`) or not.
+    /// (`JITTER_FIELDS`) or not, the world's (`WORLD_FIELDS`) or not, the End flash's
+    /// (`END_FLASH_FIELDS`) or not, and `boss_battle` (`BOSS_BATTLE_FIELDS`) or not.
+    #[allow(clippy::too_many_arguments)]
     fn declared_at(
         ray_tracing: bool,
         kept: bool,
@@ -350,6 +360,7 @@ impl Frame {
         jitter: bool,
         world: bool,
         end_flash: bool,
+        boss_battle: bool,
     ) -> Vec<usize> {
         let skipped = |i: usize| {
             (!ray_tracing && Self::RAY_FIELDS.contains(&i))
@@ -359,6 +370,7 @@ impl Frame {
                 || (!jitter && Self::JITTER_FIELDS.contains(&i))
                 || (!world && Self::WORLD_FIELDS.contains(&i))
                 || (!end_flash && Self::END_FLASH_FIELDS.contains(&i))
+                || (!boss_battle && Self::BOSS_BATTLE_FIELDS.contains(&i))
         };
         (0..Self::WGSL.fields.len())
             .filter(|&i| !skipped(i))
@@ -381,6 +393,7 @@ impl Frame {
             full_lightmap,
             jitter,
             world,
+            false,
             false,
         );
         let at = at.into_iter();
@@ -407,10 +420,12 @@ impl Frame {
             jitter,
             world,
             false,
+            false,
         )
     }
 
-    /// The frame layout with the optional End flash fields for packs that name them.
+    /// The frame layout with the optional End flash and boss battle fields for packs that name them.
+    #[allow(clippy::too_many_arguments)]
     pub fn declared_pack_wgsl(
         ray_tracing: bool,
         kept: bool,
@@ -419,6 +434,7 @@ impl Frame {
         jitter: bool,
         world: bool,
         end_flash: bool,
+        boss_battle: bool,
     ) -> String {
         let mut out = format!("struct {} {{\n", Self::WGSL.name);
         let at = Self::declared_at(
@@ -429,6 +445,7 @@ impl Frame {
             jitter,
             world,
             end_flash,
+            boss_battle,
         );
         for (n, &i) in at.iter().enumerate() {
             let f = Self::WGSL.fields[i];
