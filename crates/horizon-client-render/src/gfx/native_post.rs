@@ -1965,7 +1965,11 @@ pub fn frame_inputs(
         },
         end_flash: pack.end_flash,
         health: if pack.status.survival {
-            (pack.status.health / pack.status.max_health.max(1.0)).clamp(0.0, 1.0)
+            if pack.status.max_health > 0.0 {
+                (pack.status.health / pack.status.max_health).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
         } else {
             -1.0
         },
@@ -2365,6 +2369,17 @@ mod tests {
         assert_eq!(inputs.is_spectator, 1);
         assert_eq!(inputs.is_invisible, 1);
         assert_eq!(inputs.first_person, 0);
+
+        frame.pack.status.survival = true;
+        frame.pack.status.health = 0.5;
+        frame.pack.status.max_health = 0.5;
+        let inputs = super::frame_inputs(&frame, [4, 4], Mat4::IDENTITY, 0.0, 0, None, (0.0, None));
+        assert_eq!(inputs.health, 1.0);
+        assert_eq!(inputs.max_health, 0.5);
+
+        frame.pack.status.max_health = 0.0;
+        let inputs = super::frame_inputs(&frame, [4, 4], Mat4::IDENTITY, 0.0, 0, None, (0.0, None));
+        assert_eq!(inputs.health, 0.0);
     }
 
     #[test]
