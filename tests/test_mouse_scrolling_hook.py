@@ -20,7 +20,7 @@ class MouseScrollingHookTests(unittest.TestCase):
         start = source.index("                    if self.hotbar_takes_wheel()", start)
         dispatch = source[start:source.index("                    if self.screen == Screen::Chat", start)]
         hotbar = "\n".join(method(source, name) for name in
-                            ("hotbar_takes_wheel", "hotbar_scroll_canceled", "hotbar_wheel", "hotbar_wheel_step"))
+                            ("hotbar_takes_wheel", "hotbar_scroll_canceled", "hotbar_wheel_step"))
         fixture = r"""
 use std::collections::HashSet;
 #[allow(dead_code)]
