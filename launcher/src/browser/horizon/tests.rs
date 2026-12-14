@@ -120,6 +120,40 @@ fn unfiltered_shaders_show_their_api_without_allowing_an_incompatible_install() 
 }
 
 #[test]
+fn unfiltered_shaders_skip_revoked_versions_across_api_lines() {
+    with_game(&["0.2"], || {
+        let mut index = sample();
+        let glow = index.projects.iter_mut().find(|p| p.id == "glow").unwrap();
+        glow.versions[0].api = "0.3".into();
+        let mut revoked = glow.versions[0].clone();
+        revoked.api = "0.1".into();
+        revoked.file.sha256 = "1".repeat(64);
+        index.revoked.push(index::Revoked {
+            id: glow.id.clone(),
+            sha256: Some(revoked.file.sha256.clone()),
+            reason: "Test.".into(),
+            date: String::new(),
+        });
+        glow.versions.insert(0, revoked);
+        let mut unknown = glow.versions[1].clone();
+        unknown.api = "0.4".into();
+        unknown.capabilities = vec!["game-read".to_string()].into();
+        glow.versions.insert(1, unknown);
+        let mut q = Query::new("", Kind::Shader);
+        assert!(search(&index, &q).is_empty());
+        q.filters.works_on = false;
+        let found = search(&index, &q);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].built_for.as_deref(), Some("Shader API 0.3"));
+        assert!(!found[0].support().installable());
+        assert!(found[0].blocked.as_deref().unwrap().contains("0.3"));
+
+        index.revoked.last_mut().unwrap().sha256 = None;
+        assert!(search(&index, &q).is_empty());
+    });
+}
+
+#[test]
 fn only_horizons_own_projects_go_without_the_not_endorsed_line() {
     let mut p = sample().projects[0].clone();
     p.authors = vec!["Horizon".into()];

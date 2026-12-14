@@ -56,7 +56,7 @@ pub(super) enum Event {
     /// A Java mod's check: its jar read, or why it couldn't be.
     Checked((SourceId, String), Result<Box<Check>, String>),
     /// What a Horizon registry project says before install: signed or not, what it may do.
-    About(HashMap<String, Vec<String>>),
+    About(u64, HashMap<String, Vec<String>>),
     /// Registry files taken down that the launcher turned off.
     TakenDown(Vec<String>),
     /// What the automatic updates did (`horizon::auto`).
@@ -439,9 +439,14 @@ impl Mods {
     }
 
     fn reset_browse_context(&mut self) {
-        self.asked = false;
         self.everything = false;
         self.browse.filters = Default::default();
+        self.reset_search();
+    }
+
+    fn reset_search(&mut self) {
+        self.asked = false;
+        self.about.clear();
         self.browse.open = None;
         self.world_picker_open = false;
         self.picked = None;
@@ -482,6 +487,17 @@ impl Mods {
         self.reset_browse_context();
         if kind == PackKind::DataPack {
             self.read_worlds();
+        }
+        true
+    }
+
+    fn set_build(&mut self, plays: Option<String>) -> bool {
+        if self.checked_for == plays {
+            return false;
+        }
+        self.checked_for = plays;
+        if self.can_filter_build() {
+            self.reset_search();
         }
         true
     }
@@ -816,11 +832,12 @@ impl Launcher {
                     m.results_list.reset();
                 }
                 Event::Loaded(l) => loaded.push(l),
-                Event::About(about) => {
+                Event::About(search, about) if search == m.search => {
                     // Rows grow by a line: measure them again (`cull`).
                     m.about.extend(about);
                     m.results_list.reset();
                 }
+                Event::About(..) => {}
                 Event::AutoUpdated(lines) => {
                     if !lines.is_empty() {
                         m.message = Some(Ok(lines.join("\n")));
@@ -930,7 +947,7 @@ impl Launcher {
             };
             let _ = tx.send(Event::Found(search, offset, result));
             if !about.is_empty() {
-                let _ = tx.send(Event::About(about));
+                let _ = tx.send(Event::About(search, about));
             }
         });
     }
@@ -1639,21 +1656,13 @@ impl Launcher {
         let target_changed = self.mods.set_target(id, home, java);
         // The instance moved to another Horizon (picked, or an update it follows): the versions
         // that fit change, so look for updates again.
-        let plays = self
-            .selected_instance()
-            .and_then(|i| i.version.clone())
-            .or_else(|| self.installed.first().cloned());
-        if self.mods.loaded
-            && !target_changed
-            && self.mods.java.is_none()
-            && plays != self.mods.checked_for
-        {
-            self.mods.checked_for = plays.clone();
+        let plays = self.selected().cloned();
+        let build_changed = self.mods.set_build(plays);
+        if self.mods.loaded && !target_changed && self.mods.java.is_none() && build_changed {
             self.mods.updates.clear();
             self.mods_check_updates();
         }
         if !self.mods.loaded || target_changed {
-            self.mods.checked_for = plays;
             // Never wait on the draw's thread: hold a try-lock through the
             // (re-entrant) reload, or let the next tick reload in the
             // background if an install holds the lock.
@@ -2830,6 +2839,44 @@ mod tests {
                 loader: Some("fabric".into()),
             };
             assert!(!can_install_in(kind, source, Some(&java)));
+        });
+    }
+
+    #[gpui::test]
+    fn changing_build_on_the_same_instance_refreshes_the_registry(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let mut mods = Mods::new(cx);
+            mods.set_target(Some("home".into()), None, None);
+            for kind in [PackKind::Mod, PackKind::Shader] {
+                mods.set_kind(kind);
+                mods.set_build(Some("build-a".into()));
+                mods.text.set("glow".into());
+                mods.browse.filters.tags = vec!["bright".into()];
+                mods.submitted = Some(mods.new_query());
+                mods.begin_page(PAGE).unwrap();
+                let mut row = project(kind, SourceId::Horizon);
+                row.loaders.push(horizon::LOADER.into());
+                row.game_versions.push(browser::GAME.into());
+                mods.results.push(row);
+                mods.about.insert("example".into(), vec!["old".into()]);
+                mods.next_offset = Some(2 * PAGE);
+                assert!(mods.picked_project().is_some());
+                let search = mods.search;
+                mods.set_build(Some("build-a".into()));
+                assert!(mods.asked && !mods.results.is_empty());
+
+                mods.set_build(Some("build-b".into()));
+                assert!(!mods.asked);
+                assert_ne!(mods.search, search);
+                assert!(mods.submitted.is_none() && !mods.searching && mods.about.is_empty());
+                assert!(mods.results.is_empty() && mods.next_offset.is_none());
+                mods.searched = true;
+                assert!(mods.picked_project().is_none());
+                let next = mods.new_query();
+                assert_eq!(next.offset, 0);
+                assert_eq!(next.text, "glow");
+                assert_eq!(next.filters.tags, ["bright"]);
+            }
         });
     }
 

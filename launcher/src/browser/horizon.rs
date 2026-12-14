@@ -513,8 +513,12 @@ fn blocked(index: &Index, p: &index::Project) -> Option<Blocked> {
     if for_game.is_empty() || installable(index, p).is_some() {
         return None;
     }
-    if for_game.iter().all(|v| needs_other_shader_api(p, v)) {
-        return Some(Blocked::OtherShaderApi(for_game[0].api.clone()));
+    if p.kind == index::Kind::Shader {
+        // Relax only the API check for browsing, keeping revocations and capability checks.
+        let apis: Vec<_> = for_game.iter().map(|v| v.api.as_str()).collect();
+        if let Some(v) = index.installable_for(p, GAME, &apis) {
+            return Some(Blocked::OtherShaderApi(v.api.clone()));
+        }
     }
     let revoked = for_game
         .iter()
@@ -532,7 +536,7 @@ fn native_pin(v: &index::Version) -> Option<&str> {
     (!pin.is_empty()).then_some(pin)
 }
 
-fn built_for(index: &Index, p: &index::Project) -> Option<String> {
+fn built_for(index: &Index, p: &index::Project, blocked: Option<&Blocked>) -> Option<String> {
     let v = installable(index, p).or_else(|| p.versions.iter().find(|v| v.game == GAME))?;
     match p.kind {
         index::Kind::NativeMod => {
@@ -542,7 +546,13 @@ fn built_for(index: &Index, p: &index::Project) -> Option<String> {
             Some(trf("Built for {build}", &[("build", &build)]))
         }
         index::Kind::Mod => Some(trf("Mod API {api}", &[("api", &v.api)])),
-        index::Kind::Shader => Some(trf("Shader API {api}", &[("api", &v.api)])),
+        index::Kind::Shader => {
+            let api = match blocked {
+                Some(Blocked::OtherShaderApi(api)) => api,
+                _ => &v.api,
+            };
+            Some(trf("Shader API {api}", &[("api", api)]))
+        }
         _ => None,
     }
 }
@@ -551,7 +561,9 @@ fn project_of(index: &Index, p: &index::Project) -> Option<Project> {
     let mut game_versions: Vec<String> = p.versions.iter().map(|v| v.game.clone()).collect();
     game_versions.dedup();
     // Versions for this game, none of which this Horizon may install: say why, once, here.
-    let blocked = blocked(index, p).map(|why| match why {
+    let why = blocked(index, p);
+    let built_for = built_for(index, p, why.as_ref());
+    let blocked = why.map(|why| match why {
         Blocked::TakenDown(reason) => {
             trf("Taken down: {reason}", &[("reason", &reason)]).to_string()
         }
@@ -574,7 +586,7 @@ fn project_of(index: &Index, p: &index::Project) -> Option<Project> {
         kind: kind_of(&p.kind)?,
         game_versions,
         loaders: vec![LOADER.into()],
-        built_for: built_for(index, p),
+        built_for,
         blocked,
     })
 }
@@ -729,12 +741,7 @@ fn search(index: &Index, query: &Query) -> Vec<Project> {
             let unavailable = match blocked(index, p) {
                 None => false,
                 Some(_) if query.everything => true,
-                Some(Blocked::OtherShaderApi(api))
-                    if !query.filters.works_on
-                        && index.installable_for(p, GAME, &[api.as_str()]).is_some() =>
-                {
-                    true
-                }
+                Some(Blocked::OtherShaderApi(_)) if !query.filters.works_on => true,
                 _ => return None,
             };
             Some((p, unavailable))
