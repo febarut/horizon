@@ -603,6 +603,26 @@ pub trait LevelsBackend {
         face: BlockFace,
         support: SupportType,
     ) -> Option<bool>;
+    /// Side: both.
+    /// `FireBlock.getIgniteOdds` and `getBurnOdds` (NeoForge's
+    /// `IBlockExtension.getFireSpreadSpeed` and `getFlammability`) of `state` at `pos`,
+    /// asked from its side `face`: the `(ignite, burn)` pair the game uses for fire
+    /// spread, burning out and fire placement. Resolved through the same priority chain
+    /// as fire: the block's `fire_odds` parts on an authoritative server, then the
+    /// world's `neoforge:flammable` data map, then vanilla's table; a waterlogged state
+    /// is `(0, 0)`. On a client, predicts from the loaded level without asking
+    /// server-side parts.
+    /// Returns [`LevelReadError::Stale`] for a gone or reopened level, and
+    /// [`LevelReadError::Unavailable`] for an unknown state, an unloaded or
+    /// out-of-height position, a nested query, or a client before login.
+    #[access(WorldOnly)]
+    fn level_fire_odds(
+        &self,
+        level: LevelRef,
+        pos: [i32; 3],
+        state: BlockState,
+        face: Direction,
+    ) -> Result<(i32, i32), LevelReadError>;
     /// Side: server.
     /// How strongly the block at `pos` powers the block on its `direction` side, power it
     /// conducts included (`SignalGetter.getSignal(pos, direction)`, as a block reads its
@@ -802,6 +822,12 @@ pub trait LevelsBackend {
     /// a map id nothing ever made.
     #[access(WorldOnly)]
     fn level_map_data(&self, level: LevelRef, id: i32) -> Option<MapState>;
+    /// Side: both.
+    /// Reads the per-map mod data entry stored under `key` on map `id`. On the server this reads
+    /// from memory or `data/minecraft/maps/<id>.dat`; on a client it reads the synced copy for a
+    /// map the client holds or sees framed. None for a missing map, missing key, or stale handle.
+    #[access(WorldOnly)]
+    fn level_map_custom_data(&self, level: LevelRef, id: i32, key: &str) -> Option<Compound>;
     /// Side: server.
     /// `BlockAndTintGetter.canSeeSky`: the sky light at `pos` is full (15), so nothing above
     /// blocks it. None as for `brightness`.
@@ -1278,6 +1304,18 @@ pub trait LevelsBackendMut {
     /// handle, a client and a map id nothing made.
     #[access(WorldOnly)]
     fn level_set_map_locked(&mut self, level: LevelRef, id: i32, locked: bool) -> bool;
+    /// Side: server.
+    /// Writes or removes (`None`) a per-map mod data compound under `key` on map `id`. The
+    /// entry is persisted in `data/minecraft/maps/<id>.dat` and synced to every player holding or
+    /// framing the map. False for an empty key, a stale handle, a client, or a map id nothing made.
+    #[access(WorldOnly)]
+    fn level_set_map_custom_data(
+        &mut self,
+        level: LevelRef,
+        id: i32,
+        key: &str,
+        data: Option<Compound>,
+    ) -> bool;
     /// Side: server.
     /// `Bukkit.createMap(world)` / `MapItem.create`: a new unlocked map in the level's dimension,
     /// centred on `center` (`[x, z]`, kept as given, not snapped to the map grid as `createFresh`
