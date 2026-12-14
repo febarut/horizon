@@ -514,6 +514,12 @@ impl Mods {
         self.source() == SourceId::Modrinth && self.java.is_none() && self.kind != PackKind::Shader
     }
 
+    fn can_filter_build(&self) -> bool {
+        self.source() == SourceId::Horizon
+            && self.java.is_none()
+            && matches!(self.kind, PackKind::Mod | PackKind::Shader)
+    }
+
     /// Whether a Java mod's check is still to come before it can be installed.
     pub(super) fn checking(&self, p: &Project) -> bool {
         self.java_for(p.kind).is_none()
@@ -528,7 +534,12 @@ impl Mods {
 
     /// The results listed, by index into `results` (#18071).
     pub(super) fn shown(&self) -> Vec<usize> {
-        shown(&self.results, self.everything, |p| self.support(p))
+        let show_other_apis = self.can_filter_build()
+            && self.kind == PackKind::Shader
+            && !self.browse.filters.works_on;
+        shown(&self.results, self.everything || show_other_apis, |p| {
+            self.support(p)
+        })
     }
 
     /// Flips Show everything. Its checks go too: `everything` picks which file a check reads.
@@ -893,25 +904,28 @@ impl Launcher {
     fn fetch_mods_page(&mut self, offset: usize) {
         let m = &mut self.mods;
         let source = m.source();
-        let Some(query) = m.begin_page(offset) else {
+        let Some(mut query) = m.begin_page(offset) else {
             return;
         };
         let (tx, search) = (m.tx.clone(), m.search);
         std::thread::spawn(move || {
+            let instance =
+                (source == SourceId::Horizon).then(horizon_launcher::instances::selected);
+            if let Some(i) = &instance {
+                query.for_instance(source, i);
+            }
             let result = browser::source(source)
                 .ok_or_else(|| trf("{source} isn't set up.", &[("source", source.label())]))
                 .and_then(|s| s.search_page(&query));
-            let about: HashMap<String, Vec<String>> = match (&result, source) {
-                (Ok(page), SourceId::Horizon) => {
-                    let instance = horizon_launcher::instances::selected();
-                    page.projects
-                        .iter()
-                        .map(|p| {
-                            let lines = horizon::trust_and_capabilities(&p.id, Some(&instance));
-                            (p.id.clone(), lines)
-                        })
-                        .collect()
-                }
+            let about: HashMap<String, Vec<String>> = match (&result, &instance) {
+                (Ok(page), Some(instance)) => page
+                    .projects
+                    .iter()
+                    .map(|p| {
+                        let lines = horizon::trust_and_capabilities(&p.id, Some(instance));
+                        (p.id.clone(), lines)
+                    })
+                    .collect(),
                 _ => HashMap::new(),
             };
             let _ = tx.send(Event::Found(search, offset, result));
@@ -1688,8 +1702,14 @@ impl Launcher {
         })
     }
 
-    fn mods_everything_toggle(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn mods_compatibility_toggle(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
+        let build = self.mods.can_filter_build();
+        let (active, caption) = if build {
+            (self.mods.browse.filters.works_on, tr("Works with my build"))
+        } else {
+            (self.mods.everything, tr("Show everything"))
+        };
         let label = if t.glass {
             crate::glass_ui::text(13., FontWeight::NORMAL, 0.7)
         } else {
@@ -1700,14 +1720,16 @@ impl Launcher {
             .items_center()
             .gap(px(if t.glass { 10. } else { 8. }))
             .cursor_pointer()
-            .child(widgets::switch_face(
-                "mods-everything-switch",
-                self.mods.everything,
-                &t,
-            ))
-            .child(label.child(tr("Show everything")))
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.mods.toggle_everything();
+            .child(widgets::switch_face("mods-everything-switch", active, &t))
+            .child(label.child(caption))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                if build {
+                    let filters = &mut this.mods.browse.filters;
+                    filters.works_on = !filters.works_on;
+                    this.mods.shown = None;
+                } else {
+                    this.mods.toggle_everything();
+                }
                 this.mods_search(0);
                 cx.notify();
             }))
@@ -1755,11 +1777,12 @@ impl Launcher {
             return;
         }
         let tx = self.mods.tx.clone();
-        let query = Query {
+        let mut query = Query {
             limit: 4,
             ..Query::new(text, PackKind::Mod)
         };
         std::thread::spawn(move || {
+            query.for_instance(SourceId::Horizon, &horizon_launcher::instances::selected());
             let found = browser::source(SourceId::Horizon)
                 .ok_or_else(|| "not set up".to_string())
                 .and_then(|s| s.search(&query))
@@ -1815,9 +1838,10 @@ impl Launcher {
                     .items_center()
                     .gap(px(12.))
                     .child(self.mods_field(cx))
-                    .when(self.mods.can_show_everything(), |d| {
-                        d.child(self.mods_everything_toggle(cx))
-                    }),
+                    .when(
+                        self.mods.can_show_everything() || self.mods.can_filter_build(),
+                        |d| d.child(self.mods_compatibility_toggle(cx)),
+                    ),
             )
             .children(
                 self.mods_source_switch(cx)
@@ -2453,6 +2477,7 @@ impl Launcher {
                 right = right.child(install);
             }
             let mut by = Vec::new();
+            by.extend(p.built_for.clone());
             if !p.author.is_empty() {
                 by.push(trf("by {author}", &[("author", &p.author)]));
             }
@@ -2685,8 +2710,29 @@ mod tests {
             kind,
             game_versions: Vec::new(),
             loaders: Vec::new(),
+            built_for: None,
             blocked: None,
         }
+    }
+
+    #[gpui::test]
+    fn shader_filter_can_reveal_other_apis_only_in_the_registry(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let mut mods = Mods::new(cx);
+            mods.set_kind(PackKind::Shader);
+            let mut shader = project(PackKind::Shader, SourceId::Horizon);
+            shader.blocked = Some("Needs another shader API".into());
+            mods.results.push(shader);
+            assert!(mods.can_filter_build());
+            assert!(mods.new_query().filters.works_on);
+            assert!(mods.shown().is_empty());
+            mods.browse.filters.works_on = false;
+            assert_eq!(mods.shown(), [0]);
+            assert!(!mods.support(&mods.results[0]).installable());
+            mods.source = SourceId::Modrinth;
+            assert!(!mods.can_filter_build());
+            assert!(mods.shown().is_empty());
+        });
     }
 
     #[gpui::test]
@@ -2970,6 +3016,7 @@ mod tests {
             kind: PackKind::Mod,
             game_versions: vec!["26.3".into()],
             loaders: vec!["fabric".into()],
+            built_for: None,
             blocked: None,
         };
         let results: Vec<Project> = ["fabric-api", "ferrite-core", "sodium", "fresh"]
