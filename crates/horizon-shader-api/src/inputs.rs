@@ -838,19 +838,21 @@ mod tests {
     #[test]
     fn frame_fields_carry_their_docs() {
         let wgsl = Frame::WGSL;
-        assert_eq!(wgsl.fields.len(), 76);
+        assert_eq!(wgsl.fields.len(), 94);
         assert!(wgsl.fields.iter().all(|f| !f.doc.trim().is_empty()));
         // `luminance` is a `vec3`, on the next 16 bytes, the epochs after it, then the fog's
         // two pairs and the moon's phase and day count, to the end of the next 16; the full
         // light's colour and `darkness_factor` on the 16 after them, the two jitters on the 16
-        // after that, and the world/camera fields on the 48 after that.
+        // after that, the world/camera fields on the 48 after that, End flash on the 16 after
+        // that, and the player state fields on the 80 after that.
         let size = std::mem::size_of::<Frame>();
-        assert_eq!(size, 928);
+        assert_eq!(size, 1008);
         assert_eq!(
             Frame::OFFSETS[55..],
             [
                 784, 796, 800, 804, 808, 816, 824, 828, 832, 844, 848, 856, 864, 876, 880, 892,
-                896, 900, 904, 912, 924
+                896, 900, 904, 912, 924, 928, 932, 936, 940, 944, 948, 952, 956, 960, 964, 968,
+                972, 976, 980, 984, 988, 992, 996
             ]
         );
         // The scene's two fields are only a `[ray_tracing]` pack's, the epochs only a
