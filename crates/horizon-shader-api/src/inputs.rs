@@ -307,6 +307,43 @@ uniform! {
         end_flash_direction: [f32; 3],
         /// The End flash's strength, from 0 to 1. Zero while there is no flash.
         end_flash: f32,
+        /// The player's health over `max_health`, 0..1; -1 in creative and spectator. Only a pack whose files name one of the player state fields (`PLAYER_FIELDS`) has them.
+        health: f32,
+        /// The player's maximum health (vanilla's `minecraft:max_health` attribute); -1 in creative and spectator.
+        max_health: f32,
+        /// The player's food level over 20, 0..1; -1 in creative and spectator.
+        food: f32,
+        /// The player's air supply over 300 ticks, 0..1; -1 in creative and spectator.
+        air: f32,
+        /// The player's armor over 50 points, 0..1; -1 in creative and spectator.
+        armor: f32,
+        /// The player's cave mood, 0..1 (`BiomeAmbientSoundsHandler`'s moodiness).
+        mood: f32,
+        /// 1 while the player's hurt animation is playing, else 0.
+        is_hurt: u32,
+        /// 1 while the player is on fire (and not a spectator), else 0.
+        is_burning: u32,
+        /// 1 while the player is crouching, else 0.
+        is_sneaking: u32,
+        /// 1 while the player is sprinting, else 0.
+        is_sprinting: u32,
+        /// 1 while the player is in the swimming animation, else 0.
+        is_swimming: u32,
+        /// 1 while the player is gliding with elytra, else 0.
+        is_gliding: u32,
+        /// 1 while the player is in spectator mode, else 0.
+        is_spectator: u32,
+        /// 1 while the player is invisible (spectators count as invisible), else 0.
+        is_invisible: u32,
+        /// 1 while the player is riding an entity, else 0.
+        is_riding: u32,
+        /// 1 while the player is on the ground, else 0.
+        is_on_ground: u32,
+        /// 1 when the Main Hand option is right, else 0.
+        right_handed: u32,
+        /// 1 in the first-person camera view, else 0.
+        first_person: u32,
+        @pad player_padding: [u32; 2],
     }
 }
 
@@ -338,10 +375,17 @@ impl Frame {
     /// End flash direction and strength share one 16-byte slot after the world fields.
     pub const END_FLASH_FIELDS: std::ops::Range<usize> = 74..76;
 
+    /// Where the player state fields (`health`, `max_health`, `food`, `air`, `armor`, `mood` and
+    /// the twelve `u32` flags) sit: on 80 bytes of their own after `end_flash`, so no earlier
+    /// field moves.
+    pub const PLAYER_FIELDS: std::ops::Range<usize> = 76..94;
+
     /// The fields the prelude declares, by index, for a pack that asks for the scene
     /// (`[ray_tracing]`) or not, keeps resources (`[[resource]]`) or not, and whose files name
     /// `moon_phase` or not, `full_lightmap`/`darkness_factor` or not, the jitter's
-    /// (`JITTER_FIELDS`) or not, the world's (`WORLD_FIELDS`) or not, and the End flash's (`END_FLASH_FIELDS`) or not.
+    /// (`JITTER_FIELDS`) or not, the world's (`WORLD_FIELDS`) or not, the End flash's
+    /// (`END_FLASH_FIELDS`) or not, and the player's (`PLAYER_FIELDS`) or not.
+    #[allow(clippy::too_many_arguments)]
     fn declared_at(
         ray_tracing: bool,
         kept: bool,
@@ -350,6 +394,7 @@ impl Frame {
         jitter: bool,
         world: bool,
         end_flash: bool,
+        player: bool,
     ) -> Vec<usize> {
         let skipped = |i: usize| {
             (!ray_tracing && Self::RAY_FIELDS.contains(&i))
@@ -359,6 +404,7 @@ impl Frame {
                 || (!jitter && Self::JITTER_FIELDS.contains(&i))
                 || (!world && Self::WORLD_FIELDS.contains(&i))
                 || (!end_flash && Self::END_FLASH_FIELDS.contains(&i))
+                || (!player && Self::PLAYER_FIELDS.contains(&i))
         };
         (0..Self::WGSL.fields.len())
             .filter(|&i| !skipped(i))
@@ -381,6 +427,7 @@ impl Frame {
             full_lightmap,
             jitter,
             world,
+            false,
             false,
         );
         let at = at.into_iter();
@@ -420,6 +467,30 @@ impl Frame {
         world: bool,
         end_flash: bool,
     ) -> String {
+        Self::declared_frame_wgsl(
+            ray_tracing,
+            kept,
+            moon_phase,
+            full_lightmap,
+            jitter,
+            world,
+            end_flash,
+            false,
+        )
+    }
+
+    /// The frame layout with the optional End flash and player state fields for packs that name them.
+    #[allow(clippy::too_many_arguments)]
+    pub fn declared_frame_wgsl(
+        ray_tracing: bool,
+        kept: bool,
+        moon_phase: bool,
+        full_lightmap: bool,
+        jitter: bool,
+        world: bool,
+        end_flash: bool,
+        player: bool,
+    ) -> String {
         let mut out = format!("struct {} {{\n", Self::WGSL.name);
         let at = Self::declared_at(
             ray_tracing,
@@ -429,6 +500,7 @@ impl Frame {
             jitter,
             world,
             end_flash,
+            player,
         );
         for (n, &i) in at.iter().enumerate() {
             let f = Self::WGSL.fields[i];
