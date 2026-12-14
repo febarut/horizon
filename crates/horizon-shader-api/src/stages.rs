@@ -3,8 +3,8 @@
 //! pack's files to build a stage: the prelude before (the inputs and the
 //! resources), the entry points after.
 use crate::inputs::{
-    COMPUTE_INPUT, DISPLACEMENT_INPUT, ENTITY_INPUT, Frame, MATERIAL_INPUT, POST_INPUT, SKY_INPUT,
-    SURFACE, Struct, TONEMAP_INPUT, VERTEX_INPUT, WEATHER_INPUT, ray_hit,
+    COMPUTE_INPUT, DISPLACEMENT_INPUT, ENTITY_INPUT, Frame, MATERIAL_INPUT, OptionalFrameFields,
+    POST_INPUT, SKY_INPUT, SURFACE, Struct, TONEMAP_INPUT, VERTEX_INPUT, WEATHER_INPUT, ray_hit,
 };
 use crate::package::Pack;
 
@@ -1768,7 +1768,7 @@ impl StageKind {
             false,
             false,
             false,
-            crate::inputs::OptionalFrameFields::default(),
+            OptionalFrameFields::default(),
             false,
             false,
             false,
@@ -1789,8 +1789,10 @@ impl StageKind {
     /// `darkness_factor`, for a pack whose files name one of them (`names_full_lightmap`). `jitter`: the frame's `jitter` and `previous_jitter`, for a pack
     /// whose files name one of them (`names_jitter`). `world`: the frame's `WORLD_FIELDS` (the
     /// camera's block, the world's heights, skylight and ceiling), for a pack whose files name
-    /// one of them (`names_world`). `optional`: the optional trailing `Frame` field groups
-    /// (`end_flash`, `lightning`, `player`), when a file names any field in a group.
+    /// one of them (`names_world`). `optional`: the `Frame`'s optional trailing fields
+    /// (`OptionalFrameFields`): the flash fields, when a file names either one, the nearest
+    /// bolt, when a file names it, the boss bar field, when a file names `boss_battle`, and
+    /// the player state fields, when a file names any field in that group.
     /// `looks`: a terrain hit reads its quad's look (`RAY_LOOKS`), for a stage that
     /// reads one (`check::RAY_LOOK_FIELDS`). With `lights` (the pack's files name the light
     /// functions, `names_lights`) the light sources are there. With `step` (the pack has
@@ -1811,7 +1813,7 @@ impl StageKind {
         full_lightmap: bool,
         jitter: bool,
         world: bool,
-        optional: crate::inputs::OptionalFrameFields,
+        optional: OptionalFrameFields,
         lit: bool,
         looks: bool,
         lights: bool,
@@ -2553,9 +2555,10 @@ pub(crate) fn compose_traced(
     let full_lightmap = names_full_lightmap(pack);
     let jitter = names_jitter(pack);
     let world = names_world(pack);
-    let optional = crate::inputs::OptionalFrameFields {
+    let optional = OptionalFrameFields {
         end_flash: files_name(pack, &["end_flash", "end_flash_direction"]),
         lightning: files_name(pack, &["lightning"]),
+        boss_battle: files_name(pack, &["boss_battle"]),
         player: files_name(
             pack,
             &[

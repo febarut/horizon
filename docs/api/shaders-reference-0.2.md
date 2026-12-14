@@ -760,15 +760,16 @@ texture and the layer's opacity, or under `"pack"` on the returned alpha), then 
 then fog (the pack's own under `[frame] fog = "pack"`). A pack without `[entity]` is drawn as before, and sees
 none of this stage's names; the rule for new names holds for the stage as for the others.
 
-**What the game draws through the stage so far: entities, block entities and items** (`kind` 0, 1 and 2):
-dropped items and those in item frames and item displays, translucent ones (stained glass, ice, a slime block)
-blended as Horizon blends them (Improved Transparency doesn't run under a Horizon
-pack). Under `[entity] surface = true` the translucent ones write the colour alone, not the surface. Until a later release brings them in, Horizon
-lights the rest itself, exactly as without the stage: what a block shows of an item (a campfire's food, a shelf's
-items), what flies as its item (a snowball, a potion, a fireball, an eye of ender), firework rockets, particles
-(`kind` 4), the fire on a burning entity, a guardian's beam, a lead's rope, name tags and text, and the
-first-person hand. Some draws stay Horizon's for good: beacon beams, the beams of
-End crystals, End portals and gateways, breaking cracks, energy swirls, lightning and other additive glows.
+**What the game draws through the stage so far: entities, block entities, items and particles** (`kind` 0, 1,
+2 and 4): dropped items and those in item frames and item displays, particles, and translucent ones (stained glass,
+ice, a slime block; spell and cloud particles) blended as Horizon blends them (Improved Transparency doesn't run
+under a Horizon pack). Under `[entity] surface = true` the translucent ones write the colour alone, not the surface.
+Until a later release brings them in, Horizon lights the rest itself, exactly as without the stage: what a block
+shows of an item (a campfire's food, a shelf's items), what flies as its item (a snowball, a potion, a fireball, an
+eye of ender), firework rockets, the fire on a burning entity, a guardian's beam, a lead's rope, name tags and text,
+and the first-person hand. Some draws stay Horizon's for good: beacon beams, the beams of
+End crystals, End portals and gateways, breaking cracks, energy swirls, lightning and other additive glows (a
+resource pack's glowing particles, the dragon's death rays).
 
 An item an entity holds or wears as its model (a sword in a hand, a block on a head) reaches the stage with the
 entity, unless its texture has see-through pixels (stained glass, ice, a slime block): that one is drawn with the
@@ -900,24 +901,25 @@ The frame, as `frame` in every stage. Positions and directions are in world axes
 | `end_flash_direction` | `vec3<f32>` | 912 | Unit world-space direction toward the End flash, or zero while there is no flash. |
 | `end_flash` | `f32` | 924 | The End flash's strength, from 0 to 1. Zero while there is no flash. |
 | `lightning` | `vec4<f32>` | 928 | The nearest active lightning bolt's foot relative to the camera, in world axes. `w` is 1 while a bolt is present. All four components are zero without a bolt. |
-| `health` | `f32` | 944 | The player's health over `max_health`, 0..1; -1 in creative and spectator. Only a pack whose files name one of the player state fields (`PLAYER_FIELDS`) has them. |
-| `max_health` | `f32` | 948 | The player's maximum health (vanilla's `minecraft:max_health` attribute); -1 in creative and spectator. |
-| `food` | `f32` | 952 | The player's food level over 20, 0..1; -1 in creative and spectator. |
-| `air` | `f32` | 956 | The player's air supply over 300 ticks, 0..1; -1 in creative and spectator. |
-| `armor` | `f32` | 960 | The player's armor over 50 points, 0..1; -1 in creative and spectator. |
-| `mood` | `f32` | 964 | The player's cave mood, 0..1 (`BiomeAmbientSoundsHandler`'s moodiness). |
-| `is_hurt` | `u32` | 968 | 1 while the player's hurt animation is playing, else 0. |
-| `is_burning` | `u32` | 972 | 1 while the player is on fire (and not a spectator), else 0. |
-| `is_sneaking` | `u32` | 976 | 1 while the player is crouching, else 0. |
-| `is_sprinting` | `u32` | 980 | 1 while the player is sprinting, else 0. |
-| `is_swimming` | `u32` | 984 | 1 while the player is in the swimming animation, else 0. |
-| `is_gliding` | `u32` | 988 | 1 while the player is gliding with elytra, else 0. |
-| `is_spectator` | `u32` | 992 | 1 while the player is in spectator mode, else 0. |
-| `is_invisible` | `u32` | 996 | 1 while the player is invisible (spectators count as invisible), else 0. |
-| `is_riding` | `u32` | 1000 | 1 while the player is riding an entity, else 0. |
-| `is_on_ground` | `u32` | 1004 | 1 while the player is on the ground, else 0. |
-| `right_handed` | `u32` | 1008 | 1 when the Main Hand option is right, else 0. |
-| `first_person` | `u32` | 1012 | 1 in the first-person camera view, else 0. |
+| `boss_battle` | `u32` | 944 | Which boss bar shows: 0 none, 1 the ender dragon, 2 the Wither, 3 a raid, 4 another. Mapped from Horizon's boss bar classification (`BossOverlay::boss_battle`: dragon over wither over raid over other). Only a pack whose files name `boss_battle` has this field. |
+| `health` | `f32` | 960 | The player's health over `max_health`, 0..1; -1 in creative and spectator. Only a pack whose files name one of the player state fields (`PLAYER_FIELDS`) has them. |
+| `max_health` | `f32` | 964 | The player's maximum health (vanilla's `minecraft:max_health` attribute); -1 in creative and spectator. |
+| `food` | `f32` | 968 | The player's food level over 20, 0..1; -1 in creative and spectator. |
+| `air` | `f32` | 972 | The player's air supply over 300 ticks, 0..1; -1 in creative and spectator. |
+| `armor` | `f32` | 976 | The player's armor over 50 points, 0..1; -1 in creative and spectator. |
+| `mood` | `f32` | 980 | The player's cave mood, 0..1 (`BiomeAmbientSoundsHandler`'s moodiness). |
+| `is_hurt` | `u32` | 984 | 1 while the player's hurt animation is playing, else 0. |
+| `is_burning` | `u32` | 988 | 1 while the player is on fire (and not a spectator), else 0. |
+| `is_sneaking` | `u32` | 992 | 1 while the player is crouching, else 0. |
+| `is_sprinting` | `u32` | 996 | 1 while the player is sprinting, else 0. |
+| `is_swimming` | `u32` | 1000 | 1 while the player is in the swimming animation, else 0. |
+| `is_gliding` | `u32` | 1004 | 1 while the player is gliding with elytra, else 0. |
+| `is_spectator` | `u32` | 1008 | 1 while the player is in spectator mode, else 0. |
+| `is_invisible` | `u32` | 1012 | 1 while the player is invisible (spectators count as invisible), else 0. |
+| `is_riding` | `u32` | 1016 | 1 while the player is riding an entity, else 0. |
+| `is_on_ground` | `u32` | 1020 | 1 while the player is on the ground, else 0. |
+| `right_handed` | `u32` | 1024 | 1 when the Main Hand option is right, else 0. |
+| `first_person` | `u32` | 1028 | 1 in the first-person camera view, else 0. |
 
 ## Anti-aliasing
 

@@ -310,6 +310,11 @@ uniform! {
         /// The nearest active lightning bolt's foot relative to the camera, in world axes.
         /// `w` is 1 while a bolt is present. All four components are zero without a bolt.
         lightning: [f32; 4],
+        /// Which boss bar shows: 0 none, 1 the ender dragon, 2 the Wither, 3 a raid, 4 another.
+        /// Mapped from Horizon's boss bar classification (`BossOverlay::boss_battle`: dragon over
+        /// wither over raid over other). Only a pack whose files name `boss_battle` has this field.
+        boss_battle: u32,
+        @pad boss_battle_padding: [u32; 3],
         /// The player's health over `max_health`, 0..1; -1 in creative and spectator. Only a pack whose files name one of the player state fields (`PLAYER_FIELDS`) has them.
         health: f32,
         /// The player's maximum health (vanilla's `minecraft:max_health` attribute); -1 in creative and spectator.
@@ -350,14 +355,16 @@ uniform! {
     }
 }
 
-/// Optional trailing `Frame` field groups that a pack receives only when its files name them:
-/// the End flash's, the nearest lightning bolt, and the player's state.
+/// Which of the `Frame`'s optional trailing fields a pack's files name, in declaration order:
+/// the End flash's, the nearest lightning bolt, `boss_battle`, and the player's state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OptionalFrameFields {
     /// The End flash fields (`END_FLASH_FIELDS`), when a file names either one.
     pub end_flash: bool,
     /// The lightning vector (`LIGHTNING_FIELDS`), when a file names `lightning`.
     pub lightning: bool,
+    /// The boss bar field (`BOSS_BATTLE_FIELDS`), when a file names `boss_battle`.
+    pub boss_battle: bool,
     /// The player state fields (`PLAYER_FIELDS`), when a file names any one of them.
     pub player: bool,
 }
@@ -393,10 +400,13 @@ impl Frame {
     /// The lightning vector occupies the next 16-byte slot.
     pub const LIGHTNING_FIELDS: std::ops::Range<usize> = 76..77;
 
+    /// `boss_battle` sits in its own 16-byte slot after the lightning vector.
+    pub const BOSS_BATTLE_FIELDS: std::ops::Range<usize> = 77..78;
+
     /// Where the player state fields (`health`, `max_health`, `food`, `air`, `armor`, `mood` and
-    /// the twelve `u32` flags) sit: on 80 bytes of their own after `lightning`, so no earlier
+    /// the twelve `u32` flags) sit: on 80 bytes of their own after `boss_battle`, so no earlier
     /// field moves.
-    pub const PLAYER_FIELDS: std::ops::Range<usize> = 77..95;
+    pub const PLAYER_FIELDS: std::ops::Range<usize> = 78..96;
 
     /// The fields the prelude declares, by index, for a pack that asks for the scene
     /// (`[ray_tracing]`) or not, keeps resources (`[[resource]]`) or not, and whose files name
@@ -415,6 +425,7 @@ impl Frame {
         let OptionalFrameFields {
             end_flash,
             lightning,
+            boss_battle,
             player,
         } = optional;
         let skipped = |i: usize| {
@@ -426,6 +437,7 @@ impl Frame {
                 || (!world && Self::WORLD_FIELDS.contains(&i))
                 || (!end_flash && Self::END_FLASH_FIELDS.contains(&i))
                 || (!lightning && Self::LIGHTNING_FIELDS.contains(&i))
+                || (!boss_battle && Self::BOSS_BATTLE_FIELDS.contains(&i))
                 || (!player && Self::PLAYER_FIELDS.contains(&i))
         };
         (0..Self::WGSL.fields.len())
@@ -834,21 +846,22 @@ mod tests {
     #[test]
     fn frame_fields_carry_their_docs() {
         let wgsl = Frame::WGSL;
-        assert_eq!(wgsl.fields.len(), 95);
+        assert_eq!(wgsl.fields.len(), 96);
         assert!(wgsl.fields.iter().all(|f| !f.doc.trim().is_empty()));
         // `luminance` is a `vec3`, on the next 16 bytes, the epochs after it, then the fog's
         // two pairs and the moon's phase and day count, to the end of the next 16; the full
         // light's colour and `darkness_factor` on the 16 after them, the two jitters on the 16
-        // after that, the world/camera fields on the 48 after that, End flash on the 16 after
-        // that, lightning on the 16 after that, and the player state fields on the 80 after that.
+        // after that, the world/camera fields on the 48 after that, the End flash on the 16
+        // after those, the lightning vector on the 16 after that, `boss_battle` on the 16
+        // after that, and the player state fields on the 80 after that.
         let size = std::mem::size_of::<Frame>();
-        assert_eq!(size, 1024);
+        assert_eq!(size, 1040);
         assert_eq!(
             Frame::OFFSETS[55..],
             [
                 784, 796, 800, 804, 808, 816, 824, 828, 832, 844, 848, 856, 864, 876, 880, 892,
-                896, 900, 904, 912, 924, 928, 944, 948, 952, 956, 960, 964, 968, 972, 976, 980,
-                984, 988, 992, 996, 1000, 1004, 1008, 1012
+                896, 900, 904, 912, 924, 928, 944, 960, 964, 968, 972, 976, 980, 984, 988, 992,
+                996, 1000, 1004, 1008, 1012, 1016, 1020, 1024, 1028
             ]
         );
         // The scene's two fields are only a `[ray_tracing]` pack's, the epochs only a
