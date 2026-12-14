@@ -1039,7 +1039,7 @@
   "This instance's build waits until it finishes.": "此实例的构建会等待它完成。",
   "This Microsoft account has no Xbox profile yet (error {code}). Sign in once at xbox.com to create one, then try again.": "此 Microsoft 账户还没有 Xbox 个人资料（错误 {code}）。请先在 xbox.com 登录一次以创建个人资料，然后再试。",
   "This account needs adult verification on xbox.com before it can play (error {code}).": "此账户需要先在 xbox.com 完成成人验证才能游玩（错误 {code}）。",
-  "This is a child account (error {code}): an adult needs to add this account to a Microsoft family in Microsoft family settings (https://account.microsoft.com/family).": "这是儿童账户（错误 {code}）：成年人需要在 Microsoft 家庭设置（https://account.microsoft.com/family）中将此账户添加到 Microsoft 家庭。",
+  "This is a child account (error {code}): an adult needs to add this account to a Microsoft family in Microsoft family settings ({url}).": "这是儿童账户（错误 {code}）：成年人需要在 Microsoft 家庭设置（{url}）中将此账户添加到 Microsoft 家庭。",
   "Xbox Live is not available in your country or region (error {code}).": "Xbox Live 在你所在的国家或地区不可用（错误 {code}）。",
   "Xbox Live refused the sign-in (error {code}).": "Xbox Live 拒绝了登录（错误 {code}）。",
   "This native build needs its base version {base}; reinstall it.": "此原生构建需要其基础版本 {base}；请重新安装该版本。",

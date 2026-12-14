@@ -639,8 +639,11 @@ fn xsts_error(code: u64) -> String {
             &args,
         ),
         2148916238 => crate::i18n::trf(
-            "This is a child account (error {code}): an adult needs to add this account to a Microsoft family in Microsoft family settings (https://account.microsoft.com/family).",
-            &args,
+            "This is a child account (error {code}): an adult needs to add this account to a Microsoft family in Microsoft family settings ({url}).",
+            &[
+                ("code", code_str.as_str()),
+                ("url", horizon_addresses::MICROSOFT_FAMILY),
+            ],
         ),
         _ => crate::i18n::trf("Xbox Live refused the sign-in (error {code}).", &args),
     }
