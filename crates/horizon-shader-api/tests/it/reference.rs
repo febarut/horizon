@@ -305,7 +305,14 @@ fn the_frame_s_wgsl_layout_is_the_uploaded_struct_s() {
             },
         );
         assert_eq!(wgsl, want, "{keys}");
-        let end = match (full_lightmap, jitter, world, end_flash, lightning, boss_battle) {
+        let end = match (
+            full_lightmap,
+            jitter,
+            world,
+            end_flash,
+            lightning,
+            boss_battle,
+        ) {
             (_, _, _, _, _, true) => size,
             (_, _, _, _, true, false) => size - 16,
             (_, _, _, true, false, false) => size - 32,
