@@ -265,16 +265,19 @@ impl Game<'_> {
                     let at = self.tnts[i].position;
                     if entity_ticking(at.x.floor() as i32, at.z.floor() as i32) {
                         let id = self.tnts[i].id;
-                        let before_pre = self.tnts.len();
                         let ticks = match round.as_mut() {
-                            Some(r) => self.native_tick_pre_one(r, id, "minecraft:tnt"),
+                            Some(r) => {
+                                let listening = r.listening();
+                                let ok = self.native_tick_pre_one(r, id, "minecraft:tnt");
+                                if listening {
+                                    obstacles = None;
+                                }
+                                ok
+                            }
                             None => true,
                         };
-                        if !ticks {
+                        if !ticks || self.target_removed(&super::commands::Target::Tnt(id)) {
                             continue;
-                        }
-                        if self.tnts.len() != before_pre {
-                            obstacles = None;
                         }
                         let Some(i) = self.tnts.locate(join) else {
                             continue;
@@ -297,6 +300,9 @@ impl Game<'_> {
                         }
                         if let Some(r) = round.as_ref() {
                             self.native_tick_post_one(r, id, "minecraft:tnt");
+                            if r.listening() {
+                                obstacles = None;
+                            }
                         }
                     } else {
                         self.went_idle(join);
@@ -310,10 +316,17 @@ impl Game<'_> {
                     if entity_ticking(at.x.floor() as i32, at.z.floor() as i32) {
                         let id = self.falling[i].id;
                         let ticks = match round.as_mut() {
-                            Some(r) => self.native_tick_pre_one(r, id, "minecraft:falling_block"),
+                            Some(r) => {
+                                let listening = r.listening();
+                                let ok = self.native_tick_pre_one(r, id, "minecraft:falling_block");
+                                if listening {
+                                    obstacles = None;
+                                }
+                                ok
+                            }
                             None => true,
                         };
-                        if !ticks {
+                        if !ticks || self.target_removed(&super::commands::Target::Falling(id)) {
                             continue;
                         }
                         let Some(i) = self.falling.locate(join) else {
@@ -335,6 +348,9 @@ impl Game<'_> {
                         }
                         if let Some(r) = round.as_ref() {
                             self.native_tick_post_one(r, id, "minecraft:falling_block");
+                            if r.listening() {
+                                obstacles = None;
+                            }
                         }
                     } else {
                         self.went_idle(join);
@@ -609,7 +625,7 @@ mod tests {
                     .unwrap()
                     .push((event.entity, event.kind.to_owned(), "pre"));
                 if self.cancel_ids.contains(&event.entity) {
-                    event.canceled = true;
+                    event.cancelled = true;
                 }
                 Flow::Continue
             }
