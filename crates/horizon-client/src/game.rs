@@ -10659,13 +10659,14 @@ impl Game<'_> {
                         // MC-266429, off by default: on macOS with Shift held,
                         // the wheel arrived horizontal and vanilla's negated
                         // value runs the hotbar backwards. The fix keeps its
-                        // sign. Disabled, this is vanilla's wheel value.
-                        let wheel = horizon_client::mouse::hotbar_wheel(
+                        // sign. Disabled or without `horizon-extras`, this is
+                        // vanilla's wheel value.
+                        let wheel = Self::hotbar_wheel(
                             horizontal_steps,
                             vertical_steps,
                             self.has_shift_down(),
-                            self.settings.extras.macos_shift_hotbar_scroll_fix,
-                            cfg!(target_os = "macos"),
+                            cfg!(all(target_os = "macos", feature = "horizon-extras"))
+                                && self.settings.extras.macos_shift_hotbar_scroll_fix,
                         );
                         self.hotbar_wheel_step(wheel, vertical_steps);
                     }

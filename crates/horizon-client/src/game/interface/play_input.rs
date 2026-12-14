@@ -447,6 +447,27 @@ impl Game<'_> {
         );
         canceled
     }
+    /// The wheel value passed to the hotbar or the spectator menu for whole
+    /// steps `(x, y)`: vertical steps win, and a horizontal-only scroll is
+    /// negated.
+    ///
+    /// MC-266429: on macOS, holding Shift turns a vertical wheel scroll into a
+    /// horizontal one with the same sign, because the system swaps the axes for
+    /// scroll views. Vanilla then negates it, so the hotbar moves backwards.
+    /// With the Horizon fix on (`fix_enabled`, macOS with `horizon-extras`
+    /// only), a horizontal-only scroll while Shift is held keeps its sign, so
+    /// the hotbar moves the way the wheel was turned. Every other case is
+    /// vanilla's value.
+    pub(super) fn hotbar_wheel(x: i32, y: i32, shift_held: bool, fix_enabled: bool) -> i32 {
+        if y != 0 {
+            return y;
+        }
+        if fix_enabled && shift_held {
+            x
+        } else {
+            -x
+        }
+    }
     /// What one whole wheel step does in play (`MouseHandler.onScroll`): a spectator's menu or
     /// flying speed, else the selected hotbar slot.
     pub(super) fn hotbar_wheel_step(&mut self, wheel: i32, vertical_steps: i32) {
@@ -1053,5 +1074,54 @@ mod tests {
         keys.release(&KeyCode::ShiftLeft, Source::Agent);
         assert!(!super::toggle_held_by_other_source(0, false, &keys));
         assert!(super::should_sync_toggle(0, &toggles, &keys));
+    }
+
+    #[test]
+    fn macos_shift_fix_inverts_only_the_swapped_horizontal_scroll() {
+        // MC-266429: a wheel scroll down is a vertical step of -1. macOS with
+        // Shift held reports it as a horizontal step of -1 instead, and vanilla
+        // negates a horizontal-only scroll, so the slot moves backwards.
+        let down = -1;
+        let up = 1;
+        // Off by default (and without Shift), vanilla's negated horizontal
+        // value stands.
+        for (shift, enabled) in [(false, true), (true, false), (false, false)] {
+            assert_eq!(
+                super::Game::hotbar_wheel(down, 0, shift, enabled),
+                1,
+                "{shift} {enabled}"
+            );
+            assert_eq!(
+                super::Game::hotbar_wheel(up, 0, shift, enabled),
+                -1,
+                "{shift} {enabled}"
+            );
+        }
+        // On, with Shift held: the swapped scroll keeps its sign, so it reads
+        // exactly like the vertical scroll it came from.
+        assert_eq!(super::Game::hotbar_wheel(down, 0, true, true), down);
+        assert_eq!(super::Game::hotbar_wheel(up, 0, true, true), up);
+        assert_eq!(
+            horizon_client::mouse::ScrollWheelHandler::next_selection(
+                f64::from(super::Game::hotbar_wheel(down, 0, true, true)),
+                4,
+                9,
+            ),
+            5,
+            "scrolling down with Shift held moves to the next slot"
+        );
+        assert_eq!(
+            horizon_client::mouse::ScrollWheelHandler::next_selection(
+                f64::from(super::Game::hotbar_wheel(down, 0, true, false)),
+                4,
+                9,
+            ),
+            3,
+            "with the fix off the same scroll is vanilla's, backwards"
+        );
+        // A scroll with a vertical part is vanilla's whatever the fix says.
+        assert_eq!(super::Game::hotbar_wheel(down, up, true, true), up);
+        assert_eq!(super::Game::hotbar_wheel(up, down, true, true), down);
+        assert_eq!(super::Game::hotbar_wheel(0, 0, true, true), 0);
     }
 }
